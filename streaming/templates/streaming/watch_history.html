@@ -1,0 +1,81 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Watch History - StreamFlix</title>
+    <link rel="stylesheet" href="{% static 'streaming/style.css' %}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1><i class="fas fa-play"></i> StreamFlix</h1>
+            <nav>
+                <a href="{% url 'home' %}"><i class="fas fa-home"></i> Home</a>
+                <a href="{% url 'my_favorites' %}"><i class="fas fa-heart"></i> Favorites</a>
+                <a href="{% url 'my_watchlist' %}"><i class="fas fa-bookmark"></i> Watchlist</a>
+                <a href="{% url 'watch_history' %}" class="active"><i class="fas fa-history"></i> History</a>
+                <a href="{% url 'logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="page-header">
+            <h2><i class="fas fa-history"></i> Watch History</h2>
+            <p>Keep track of what you've watched</p>
+        </section>
+
+        {% if history %}
+            <div class="history-list">
+                {% for entry in history %}
+                    <div class="history-item">
+                        <div class="history-poster">
+                            {% if entry.movie.thumbnail_url %}
+                                <img src="{{ entry.movie.thumbnail_url }}" alt="{{ entry.movie.title }}" loading="lazy">
+                            {% else %}
+                                <div class="placeholder-poster-small">
+                                    <i class="fas fa-film"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="history-info">
+                            <h3>{{ entry.movie.title }}</h3>
+                            <div class="history-meta">
+                                <span class="watched-date">
+                                    <i class="fas fa-clock"></i> 
+                                    Watched {{ entry.watched_at|timesince }} ago
+                                </span>
+                                <span class="rating">⭐ {{ entry.movie.rating }}/10</span>
+                                <span class="year">{{ entry.movie.release_date.year }}</span>
+                            </div>
+                            <p class="movie-description">{{ entry.movie.description|truncatewords:20 }}</p>
+                            <div class="movie-genres">
+                                {% for genre in entry.movie.genres.all %}
+                                    <span class="genre-tag">{{ genre.name }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="history-actions">
+                            <a href="{% url 'movie_detail' entry.movie.id %}" class="btn btn-primary">
+                                <i class="fas fa-play"></i> Watch Again
+                            </a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-history"></i>
+                <h3>No Watch History</h3>
+                <p>Your viewing history will appear here as you watch movies.</p>
+                <a href="{% url 'home' %}" class="btn btn-primary">
+                    <i class="fas fa-play"></i> Start Watching
+                </a>
+            </div>
+        {% endif %}
+    </main>
+</body>
+</html>

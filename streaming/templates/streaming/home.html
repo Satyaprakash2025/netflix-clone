@@ -1,0 +1,180 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Netflix Clone - Home</title>
+    <link rel="stylesheet" href="{% static 'streaming/style.css' %}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1><i class="fas fa-play"></i> StreamFlix</h1>
+            <nav>
+                <a href="{% url 'home' %}"><i class="fas fa-home"></i> Home</a>
+                <a href="{% url 'my_favorites' %}"><i class="fas fa-heart"></i> Favorites</a>
+                <a href="{% url 'my_watchlist' %}"><i class="fas fa-bookmark"></i> Watchlist</a>
+                <a href="{% url 'watch_history' %}"><i class="fas fa-history"></i> History</a>
+                {% if user.is_authenticated %}
+                    <span class="username">Welcome, {{ user.username }}!</span>
+                    <a href="{% url 'logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                {% else %}
+                    <a href="{% url 'login' %}">Login</a>
+                    <a href="{% url 'register' %}">Register</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- Search and Filter Section -->
+        <section class="search-section">
+            <form method="GET" class="search-form">
+                <div class="search-controls">
+                    <input type="text" name="search" placeholder="Search movies..." value="{{ search_query }}" class="search-input">
+                    <select name="genre" class="genre-filter">
+                        <option value="">All Genres</option>
+                        {% for genre in genres %}
+                            <option value="{{ genre.name }}" {% if selected_genre == genre.name %}selected{% endif %}>{{ genre.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="search-btn"><i class="fas fa-search"></i> Search</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Messages -->
+        {% if messages %}
+            <div class="messages">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Movies Section -->
+        <section class="movies-section">
+            <h2>Movies ({{ movies.count }} found)</h2>
+            
+            {% if movies %}
+                <div class="movie-grid">
+                    {% for movie in movies %}
+                        <div class="movie-card">
+                            <div class="movie-poster">
+                                {% if movie.get_poster_url %}
+                                    <img src="{{ movie.get_poster_url }}" alt="{{ movie.title }}" loading="lazy">
+                                {% else %}
+                                    <div class="placeholder-poster">
+                                        <i class="fas fa-film"></i>
+                                    </div>
+                                {% endif %}
+                                <div class="movie-overlay">
+                                    <div class="movie-actions">
+                                        <a href="{% url 'movie_detail' movie.id %}" class="btn btn-primary">
+                                            <i class="fas fa-play"></i> Watch
+                                        </a>
+                                        <button class="btn btn-favorite {% if movie.id in favorite_movie_ids %}active{% endif %}" 
+                                                data-movie-id="{{ movie.id }}" title="Toggle Favorite">
+                                            <i class="fas fa-heart"></i>
+                                        </button>
+                                        <button class="btn btn-watchlist {% if movie.id in watchlist_movie_ids %}active{% endif %}" 
+                                                data-movie-id="{{ movie.id }}" title="Toggle Watchlist">
+                                            <i class="fas fa-bookmark"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="movie-info">
+                                <h3>{{ movie.title }}</h3>
+                                <div class="movie-meta">
+                                    <span class="rating">⭐ {{ movie.rating }}/10</span>
+                                    <span class="year">{{ movie.release_date.year }}</span>
+                                    <span class="duration">{{ movie.duration_minutes }}min</span>
+                                </div>
+                                <p class="movie-description">{{ movie.description|truncatewords:20 }}</p>
+                                <div class="movie-genres">
+                                    {% for genre in movie.genres.all %}
+                                        <span class="genre-tag">{{ genre.name }}</span>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="no-movies">
+                    <i class="fas fa-film"></i>
+                    <p>No movies found. {% if search_query or selected_genre %}Try adjusting your search filters.{% else %}Check back later for new content!{% endif %}</p>
+                </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <script>
+        // Toggle favorite functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const favoriteButtons = document.querySelectorAll('.btn-favorite');
+            const watchlistButtons = document.querySelectorAll('.btn-watchlist');
+            
+            favoriteButtons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const movieId = this.dataset.movieId;
+                    toggleFavorite(movieId, this);
+                });
+            });
+            
+            watchlistButtons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const movieId = this.dataset.movieId;
+                    toggleWatchlist(movieId, this);
+                });
+            });
+        });
+        
+        function toggleFavorite(movieId, button) {
+            fetch(`/toggle-favorite/${movieId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.is_favorite) {
+                    button.classList.add('active');
+                } else {
+                    button.classList.remove('active');
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+        
+        function toggleWatchlist(movieId, button) {
+            fetch(`/toggle-watchlist/${movieId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.is_in_watchlist) {
+                    button.classList.add('active');
+                } else {
+                    button.classList.remove('active');
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+    </script>
+    {% csrf_token %}
+</body>
+</html>

@@ -1,0 +1,191 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ movie.title }} - StreamFlix</title>
+    <link rel="stylesheet" href="{% static 'streaming/style.css' %}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1><i class="fas fa-play"></i> StreamFlix</h1>
+            <nav>
+                <a href="{% url 'home' %}"><i class="fas fa-arrow-left"></i> Back to Home</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'my_favorites' %}"><i class="fas fa-heart"></i> Favorites</a>
+                    <a href="{% url 'my_watchlist' %}"><i class="fas fa-bookmark"></i> Watchlist</a>
+                    <a href="{% url 'logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                {% else %}
+                    <a href="{% url 'login' %}">Login</a>
+                    <a href="{% url 'register' %}">Register</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <!-- Messages -->
+    {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <main class="movie-detail-main">
+        <div class="movie-header">
+            <div class="movie-backdrop">
+                {% if movie.thumbnail_url %}
+                    <img src="{{ movie.thumbnail_url }}" alt="{{ movie.title }}" class="backdrop-image">
+                {% endif %}
+                <div class="movie-header-content">
+                    <div class="movie-title-section">
+                        <h1>{{ movie.title }}</h1>
+                        <div class="movie-meta">
+                            <span class="rating">⭐ {{ movie.rating }}/10</span>
+                            <span class="year">{{ movie.release_date.year }}</span>
+                            <span class="duration">{{ movie.duration_minutes }} minutes</span>
+                        </div>
+                        <div class="movie-genres">
+                            {% for genre in movie.genres.all %}
+                                <span class="genre-tag">{{ genre.name }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="movie-actions">
+                        <button class="btn btn-favorite {% if is_favorite %}active{% endif %}" 
+                                data-movie-id="{{ movie.id }}" title="Toggle Favorite">
+                            <i class="fas fa-heart"></i> 
+                            <span>{% if is_favorite %}Remove from Favorites{% else %}Add to Favorites{% endif %}</span>
+                        </button>
+                        <button class="btn btn-watchlist {% if is_in_watchlist %}active{% endif %}" 
+                                data-movie-id="{{ movie.id }}" title="Toggle Watchlist">
+                            <i class="fas fa-bookmark"></i>
+                            <span>{% if is_in_watchlist %}Remove from Watchlist{% else %}Add to Watchlist{% endif %}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="movie-content">
+            <div class="video-section">
+                <h2><i class="fas fa-play-circle"></i> Watch {{ movie.title }}</h2>
+                <div class="video-container">
+                    <video controls preload="metadata" poster="{{ movie.thumbnail_url }}">
+                        <source src="{{ movie.video_url }}" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                </div>
+            </div>
+
+            <div class="movie-info-section">
+                <div class="description-section">
+                    <h3>Description</h3>
+                    <p>{{ movie.description }}</p>
+                </div>
+
+                <div class="details-section">
+                    <h3>Details</h3>
+                    <div class="details-grid">
+                        <div class="detail-item">
+                            <strong>Release Date:</strong>
+                            <span>{{ movie.release_date|date:"F d, Y" }}</span>
+                        </div>
+                        <div class="detail-item">
+                            <strong>Rating:</strong>
+                            <span>{{ movie.rating }}/10</span>
+                        </div>
+                        <div class="detail-item">
+                            <strong>Duration:</strong>
+                            <span>{{ movie.duration_minutes }} minutes</span>
+                        </div>
+                        <div class="detail-item">
+                            <strong>Genres:</strong>
+                            <span>
+                                {% for genre in movie.genres.all %}
+                                    {{ genre.name }}{% if not forloop.last %}, {% endif %}
+                                {% endfor %}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const favoriteButton = document.querySelector('.btn-favorite');
+            const watchlistButton = document.querySelector('.btn-watchlist');
+            
+            if (favoriteButton) {
+                favoriteButton.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const movieId = this.dataset.movieId;
+                    toggleFavorite(movieId, this);
+                });
+            }
+            
+            if (watchlistButton) {
+                watchlistButton.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const movieId = this.dataset.movieId;
+                    toggleWatchlist(movieId, this);
+                });
+            }
+        });
+        
+        function toggleFavorite(movieId, button) {
+            fetch(`/toggle-favorite/${movieId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                const span = button.querySelector('span');
+                if (data.is_favorite) {
+                    button.classList.add('active');
+                    span.textContent = 'Remove from Favorites';
+                } else {
+                    button.classList.remove('active');
+                    span.textContent = 'Add to Favorites';
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+        
+        function toggleWatchlist(movieId, button) {
+            fetch(`/toggle-watchlist/${movieId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                const span = button.querySelector('span');
+                if (data.is_in_watchlist) {
+                    button.classList.add('active');
+                    span.textContent = 'Remove from Watchlist';
+                } else {
+                    button.classList.remove('active');
+                    span.textContent = 'Add to Watchlist';
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+    </script>
+    {% csrf_token %}
+</body>
+</html>
